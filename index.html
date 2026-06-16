@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pureva · Cartographie des flows par type de client</title>
+<style>
+  :root{
+    --teal:#003235; --teal-2:#06484c; --teal-3:#0a5a5f;
+    --cyan:#00d1ff; --cyan-soft:#5fe3ff;
+    --ink:#eaf6f7; --muted:#9fc2c5; --line:rgba(255,255,255,.10);
+    --green:#3ddc84; --amber:#ffc24b; --red:#ff6b6b; --grey:#5e7d80;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:radial-gradient(1200px 600px at 80% -10%, #0a5a5f 0%, var(--teal) 55%) , var(--teal);
+    color:var(--ink); font-family:"Montserrat","Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.5; padding:48px 40px 80px;
+  }
+  .wrap{max-width:1180px; margin:0 auto}
+  header{border-bottom:1px solid var(--line); padding-bottom:26px; margin-bottom:34px}
+  .eyebrow{font-size:12px; letter-spacing:.28em; text-transform:uppercase; color:var(--cyan); font-weight:700}
+  h1{font-size:30px; margin:10px 0 6px; font-weight:800; letter-spacing:-.01em}
+  .sub{color:var(--muted); font-size:15px; max-width:780px}
+  .meta{margin-top:14px; font-size:12.5px; color:var(--muted)}
+  h2{font-size:13px; letter-spacing:.18em; text-transform:uppercase; color:var(--cyan-soft);
+     margin:46px 0 16px; font-weight:700; display:flex; align-items:center; gap:12px}
+  h2::after{content:""; flex:1; height:1px; background:var(--line)}
+
+  /* profil cards */
+  .profils{display:grid; grid-template-columns:repeat(4,1fr); gap:14px}
+  .card{background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:14px; padding:16px 16px 14px}
+  .card .tag{font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:3px 9px; border-radius:999px; display:inline-block}
+  .t-prospect{background:rgba(95,227,255,.14); color:var(--cyan-soft)}
+  .t-unique{background:rgba(255,194,75,.16); color:var(--amber)}
+  .t-abo{background:rgba(61,220,132,.16); color:var(--green)}
+  .t-eva{background:rgba(255,255,255,.10); color:var(--muted)}
+  .card h3{font-size:15px; margin:11px 0 5px; font-weight:700}
+  .card p{font-size:12.5px; color:var(--muted); margin:0}
+  .card code{background:rgba(0,0,0,.28); color:var(--cyan-soft); padding:1px 6px; border-radius:6px; font-size:11.5px}
+
+  /* matrix */
+  table{width:100%; border-collapse:collapse; font-size:13px}
+  thead th{font-size:11px; letter-spacing:.05em; text-transform:uppercase; color:var(--muted);
+    font-weight:700; text-align:center; padding:10px 8px; border-bottom:1px solid var(--line)}
+  thead th.flowcol{text-align:left; width:38%}
+  tbody td{padding:11px 8px; border-bottom:1px solid var(--line); text-align:center; vertical-align:top}
+  tbody td.flow{text-align:left}
+  .flow .name{font-weight:700; font-size:13.5px}
+  .flow .cond{color:var(--muted); font-size:11.5px; margin-top:3px; font-family:"SFMono-Regular",ui-monospace,Menlo,monospace}
+  .stagerow td{background:rgba(0,209,255,.06); color:var(--cyan-soft); font-weight:700; font-size:11px;
+    letter-spacing:.14em; text-transform:uppercase; text-align:left; padding:9px 10px}
+  .badge{display:inline-block; font-size:10px; font-weight:700; padding:2px 7px; border-radius:6px; margin-left:8px; vertical-align:middle}
+  .b-live{background:rgba(61,220,132,.16); color:var(--green)}
+  .b-draft{background:rgba(255,194,75,.16); color:var(--amber)}
+  .dot{display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; font-size:12px; font-weight:800}
+  .d-full{background:var(--green); color:#06301c}
+  .d-part{background:var(--amber); color:#4a3500}
+  .d-none{background:rgba(255,255,255,.07); color:var(--grey)}
+  .d-gap{background:var(--red); color:#3a0000}
+  .cellnote{display:block; font-size:10.5px; color:var(--muted); margin-top:4px}
+
+  /* legend */
+  .legend{display:flex; flex-wrap:wrap; gap:18px; margin-top:14px; font-size:12px; color:var(--muted)}
+  .legend span{display:inline-flex; align-items:center; gap:7px}
+
+  /* journeys */
+  .lanes{display:grid; gap:14px}
+  .lane{background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:14px; padding:14px 16px}
+  .lane .lh{font-weight:700; font-size:13px; margin-bottom:10px; display:flex; align-items:center; gap:10px}
+  .chain{display:flex; flex-wrap:wrap; align-items:center; gap:6px}
+  .step{background:rgba(0,0,0,.26); border:1px solid var(--line); border-radius:9px; padding:6px 10px; font-size:12px}
+  .arrow{color:var(--cyan); font-weight:800}
+  .lane.unique{border-color:rgba(255,194,75,.35)}
+  .lane.abo{border-color:rgba(61,220,132,.30)}
+  .lane.prospect{border-color:rgba(95,227,255,.30)}
+
+  /* findings */
+  .findings{display:grid; gap:12px}
+  .find{display:flex; gap:14px; background:rgba(255,255,255,.04); border:1px solid var(--line); border-left-width:3px; border-radius:12px; padding:14px 16px}
+  .find.alert{border-left-color:var(--red)}
+  .find.watch{border-left-color:var(--amber)}
+  .find.ok{border-left-color:var(--green)}
+  .find .ic{font-size:18px; line-height:1.3}
+  .find h4{margin:0 0 4px; font-size:14px; font-weight:700}
+  .find p{margin:0; font-size:12.8px; color:var(--muted)}
+  .find code{background:rgba(0,0,0,.28); color:var(--cyan-soft); padding:1px 6px; border-radius:6px; font-size:11.5px}
+  footer{margin-top:48px; padding-top:18px; border-top:1px solid var(--line); font-size:11.5px; color:var(--muted)}
+  @media print{body{background:var(--teal); padding:24px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Pureva · Audit d'architecture</div>
+    <h1>Cartographie des flows email par type de client</h1>
+    <p class="sub">Quels emails partent selon le profil d'achat (coffret, abonnement, achat unique) et la ligne produit. Construit a partir des declencheurs et filtres reels des 29 flows du compte Klaviyo.</p>
+    <div class="meta">16 juin 2026 · 19 flows clients analyses (les flows de tagging / monitoring techniques sont exclus) · Source : API Klaviyo (definitions de flows)</div>
+  </header>
+
+  <h2>Les 4 profils de routage</h2>
+  <div class="profils">
+    <div class="card">
+      <span class="tag t-prospect">Prospect</span>
+      <h3>Jamais acheteur</h3>
+      <p>Inscrit mais aucune commande. Identifie par <code>Placed Order = 0</code>. Cible des flows d'acquisition.</p>
+    </div>
+    <div class="card">
+      <span class="tag t-unique">Achat unique</span>
+      <h3>Acheteur sans abonnement</h3>
+      <p>A commande (coffret ou cartouches) mais <code>rc_active_subscriber</code> non vrai. Pas de revenu recurrent.</p>
+    </div>
+    <div class="card">
+      <span class="tag t-abo">Abonne</span>
+      <h3>Abonnement cartouches actif</h3>
+      <p>Recharge actif : <code>rc_active_subscriber = true</code>, <code>rc_active_subscription_count &gt; 0</code>. Coffret + abo inclus.</p>
+    </div>
+    <div class="card">
+      <span class="tag t-eva">EVA douche</span>
+      <h3>Ligne filtre douche</h3>
+      <p>Produit distinct (<code>Filtre douche Eva</code>). Exclu des flows d'acquisition, contenu post-achat dedie.</p>
+    </div>
+  </div>
+
+  <h2>Matrice de couverture · flow × profil</h2>
+  <table>
+    <thead>
+      <tr>
+        <th class="flowcol">Flow &middot; declencheur</th>
+        <th>Prospect</th>
+        <th>Achat unique</th>
+        <th>Abonne</th>
+        <th>EVA douche</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="stagerow"><td colspan="5">Acquisition · pre-achat</td></tr>
+      <tr>
+        <td class="flow"><span class="name">Welcome Flow <span class="badge b-live">live</span></span><div class="cond">Ajout liste · split par type_d_eau (robinet / systeme filtrant / bouteille)</div></td>
+        <td><span class="dot d-full">✓</span><span class="cellnote">11 emails</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">Browse Abandonment <span class="badge b-live">live</span></span><div class="cond">Viewed Product · EXCLUT "Eva - Le Filtre Douche"</div></td>
+        <td><span class="dot d-full">✓</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span><span class="cellnote">exclu</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">Cart Abandonment <span class="badge b-live">live</span></span><div class="cond">Added to Cart · EXCLUT filtre douche Eva · split NC / RC</div></td>
+        <td><span class="dot d-full">✓</span></td>
+        <td><span class="dot d-part">~</span><span class="cellnote">email RC si re-achat</span></td>
+        <td><span class="dot d-part">~</span><span class="cellnote">email RC</span></td>
+        <td><span class="dot d-none">·</span><span class="cellnote">exclu</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">Checkout Abandonment <span class="badge b-live">live</span></span><div class="cond">Checkout Started · 5 emails</div></td>
+        <td><span class="dot d-full">✓</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">Water Report Flow <span class="badge b-live">live</span></span><div class="cond">Entree segment · split par region (5 versions) · Placed Order = 0</div></td>
+        <td><span class="dot d-full">✓</span><span class="cellnote">lead magnet</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+      </tr>
+
+      <tr class="stagerow"><td colspan="5">Post-achat · 1re commande</td></tr>
+      <tr>
+        <td class="flow"><span class="name">Post-Purchase V2 <span class="badge b-live">live</span></span><div class="cond">Filtre flow : rc_active_subscriber = true · 15 emails (NC/RC, NPS, portal, precommande)</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-gap">✕</span><span class="cellnote">bloque (gate abonne)</span></td>
+        <td><span class="dot d-full">✓</span></td>
+        <td><span class="dot d-part">~</span><span class="cellnote">PP EVA dedie</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">Post-Delivery (Shipment Delivered) <span class="badge b-live">live</span></span><div class="cond">Filtre : (cartouches/EVA actives) ET 1re commande · 4 emails NC/RC</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-gap">✕</span><span class="cellnote">si pas de cartouches actives</span></td>
+        <td><span class="dot d-full">✓</span></td>
+        <td><span class="dot d-part">~</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">NPS Post-Delivery <span class="badge b-live">live</span></span><div class="cond">Livraison Big Blue · aucun filtre flow · 2 emails</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-full">✓</span></td>
+        <td><span class="dot d-full">✓</span></td>
+        <td><span class="dot d-full">✓</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">Post-Delivery Big Blue <span class="badge b-draft">draft</span></span><div class="cond">Doublon partiel de Post-Delivery · NON active</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+      </tr>
+
+      <tr class="stagerow"><td colspan="5">Retention · cycle cartouches</td></tr>
+      <tr>
+        <td class="flow"><span class="name">J-3 Recharge <span class="badge b-live">live</span></span><div class="cond">Rappel avant rebill · split SKU annuel / autres abos · 6 emails</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-full">✓</span><span class="cellnote">touchpoint #1 retention</span></td>
+        <td><span class="dot d-none">·</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">Changement Cartouche <span class="badge b-live">live</span></span><div class="cond">Filtre : rc_active_subscription_count &gt; 0 · 64 emails (foyer 1 / 2-3 / 4-5 pers. × type abo)</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-full">✓</span><span class="cellnote">tres segmente</span></td>
+        <td><span class="dot d-none">·</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">Replenishment Filtre Pureva · ACHAT UNIQUE <span class="badge b-live">live</span></span><div class="cond">Ordered Product (cartouches) ET PAS abonne · 2 emails</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-full">✓</span><span class="cellnote">le seul flow dedie</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">Subscription Updated · Upsell <span class="badge b-live">live</span></span><div class="cond">Swap SKU abo · 3 emails (3→6, 3→12, 6→12 mois)</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-full">✓</span></td>
+        <td><span class="dot d-none">·</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">Parrainage <span class="badge b-live">live</span></span><div class="cond">Pas de remboursement / pas d'annulation · 1 email</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-full">✓</span></td>
+        <td><span class="dot d-full">✓</span></td>
+        <td><span class="dot d-full">✓</span></td>
+      </tr>
+
+      <tr class="stagerow"><td colspan="5">Winback · paiement</td></tr>
+      <tr>
+        <td class="flow"><span class="name">Sub Cancelled Winback <span class="badge b-live">live</span></span><div class="cond">Annulation abo (exclut EVA) · 12 emails par raison (trop de cartouches, prix, pas convaincu...)</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-full">✓</span><span class="cellnote">ex-abonnes</span></td>
+        <td><span class="dot d-none">·</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">Subscription Reactivated Winback <span class="badge b-live">live</span></span><div class="cond">Reactivation abo · 1 email</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-full">✓</span></td>
+        <td><span class="dot d-none">·</span></td>
+      </tr>
+      <tr>
+        <td class="flow"><span class="name">Winback Paiement Echoue <span class="badge b-live">live</span></span><div class="cond">Dunning · 11 emails (paiement invalide / carte expiree / refuse) · split SMS</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-full">✓</span></td>
+        <td><span class="dot d-none">·</span></td>
+      </tr>
+
+      <tr class="stagerow"><td colspan="5">Operations · gourde offerte (non actifs)</td></tr>
+      <tr>
+        <td class="flow"><span class="name">Gourde Offerte (Order + Swap) <span class="badge b-draft">draft ×2</span></span><div class="cond">Trigger SKU abos annuels · 1 email chacun · NON actives</div></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-none">·</span></td>
+        <td><span class="dot d-part">~</span><span class="cellnote">abos annuels</span></td>
+        <td><span class="dot d-none">·</span></td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="legend">
+    <span><span class="dot d-full" style="width:16px;height:16px;font-size:9px">✓</span> Couvert, emails dedies</span>
+    <span><span class="dot d-part" style="width:16px;height:16px;font-size:9px">~</span> Partiel / a verifier</span>
+    <span><span class="dot d-gap" style="width:16px;height:16px;font-size:9px">✕</span> Trou potentiel</span>
+    <span><span class="dot d-none" style="width:16px;height:16px;font-size:9px">·</span> Non concerne (par design)</span>
+  </div>
+
+  <h2>Parcours type · dans l'ordre</h2>
+  <div class="lanes">
+    <div class="lane prospect">
+      <div class="lh"><span class="tag t-prospect">Prospect</span> jamais acheteur</div>
+      <div class="chain">
+        <span class="step">Welcome (split eau)</span><span class="arrow">→</span>
+        <span class="step">Browse / Cart / Checkout aband.</span><span class="arrow">→</span>
+        <span class="step">Water Report</span><span class="arrow">→</span>
+        <span class="step">1re commande</span>
+      </div>
+    </div>
+    <div class="lane unique">
+      <div class="lh"><span class="tag t-unique">Achat unique</span> coffret / cartouches one-time, sans abo</div>
+      <div class="chain">
+        <span class="step">NPS Post-Delivery</span><span class="arrow">→</span>
+        <span class="step">Replenishment ACHAT UNIQUE (2 mails)</span><span class="arrow">→</span>
+        <span class="step">Parrainage</span>
+        <span class="step" style="border-color:rgba(255,107,107,.5)">✕ Post-Purchase V2 (bloque)</span>
+      </div>
+    </div>
+    <div class="lane abo">
+      <div class="lh"><span class="tag t-abo">Abonne</span> abonnement cartouches actif</div>
+      <div class="chain">
+        <span class="step">Post-Purchase V2 (15)</span><span class="arrow">→</span>
+        <span class="step">Post-Delivery</span><span class="arrow">→</span>
+        <span class="step">J-3 Recharge</span><span class="arrow">→</span>
+        <span class="step">Changement Cartouche (64)</span><span class="arrow">→</span>
+        <span class="step">Upsell</span><span class="arrow">→</span>
+        <span class="step">Winback annul. / paiement</span>
+      </div>
+    </div>
+  </div>
+
+  <h2>Points d'attention</h2>
+  <div class="findings">
+    <div class="find alert">
+      <div class="ic">⚠️</div>
+      <div>
+        <h4>L'acheteur unique pur est tres peu couvert en post-achat</h4>
+        <p>Post-Purchase V2 (le parcours le plus riche, 15 emails) est verrouille par <code>rc_active_subscriber = true</code>. Post-Delivery exige des cartouches actives en abo. Resultat : un acheteur qui prend le coffret en achat unique (sans abo) ne recoit en propre que le NPS et le Replenishment "Achat Unique" (2 emails). Reponse directe a la question d'Adrien : les mails distincts existent, mais le parcours acheteur unique est mince.</p>
+      </div>
+    </div>
+    <div class="find watch">
+      <div class="ic">🔍</div>
+      <div>
+        <h4>A verifier en QA : que recoit reellement un coffret achete sans abo ?</h4>
+        <p>Le flow Replenishment se declenche sur des <code>ProductID</code> de cartouches precis. Si la commande du coffret n'embarque pas un de ces ProductID, l'acheteur unique peut ne declencher aucun flow de retention. A confirmer avec un profil test (achat coffret one-time) avant de conclure a un trou complet.</p>
+      </div>
+    </div>
+    <div class="find watch">
+      <div class="ic">🔍</div>
+      <div>
+        <h4>Doublons / drafts a trancher</h4>
+        <p><code>Post-Delivery Big Blue</code> (draft) recoupe le Post-Delivery live · les 2 <code>Gourde Offerte</code> sont en draft · 3 <code>Essential Flow Recommendation</code> non configures (suggestions Klaviyo). A activer ou archiver pour garder le compte lisible.</p>
+      </div>
+    </div>
+    <div class="find ok">
+      <div class="ic">✅</div>
+      <div>
+        <h4>Le coeur abonne est solide et bien segmente</h4>
+        <p>Cote abonnement, la couverture est forte : J-3 Recharge (touchpoint #1 retention), Changement Cartouche segmente par taille de foyer et type d'abo (64 emails), upsell de duree, winback par raison d'annulation, dunning paiement. C'est la grande majorite de la valeur Klaviyo et c'est bien construit.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    BOTE Agency · Cartographie generee depuis les definitions de flows Klaviyo de Pureva · Les statuts "a verifier" demandent une QA sur profil test avant toute conclusion definitive.
+  </footer>
+</div>
+</body>
+</html>
